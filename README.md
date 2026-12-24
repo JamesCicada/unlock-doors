@@ -57,6 +57,10 @@ opened 31 doors with the mod. All of them swung open, but many had no interior,
 and the interiors that do exist were plain or looked tied to missions and cutscenes.
 Don't expect a hidden city.
 
+The biggest group is a good example: the tennis complex on Catalan Key has 36 locked
+doors, and nearly all of them have no interior. The game does link those doors to
+an interior in its data, so that link doesn't prove there's a room.
+
 ### Fake doors
 
 Some houses and shops look as if they have a room behind the door or window, but
