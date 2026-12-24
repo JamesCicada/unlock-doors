@@ -253,7 +253,8 @@ end
 
 local model_list: buffer? = nil
 
-local function model_of(object: number): string
+-- Where the game keeps what it knows about an object's model.
+local function model_info(object: number): number?
     local at = find_base()
     local info = read(object + 0x20, 8)
     local index = if info ~= nil then read(read_ptr(info, 0) + 0x5C, 4) else nil
@@ -262,11 +263,16 @@ local function model_of(object: number): string
     end
     local list = model_list
     if index == nil or list == nil then
-        return "?"
+        return nil
     end
     local slot = bit32.band(buffer.readu32(index, 0), 0x3FFFFF)
     local model = read(read_ptr(list, 0) + slot * buffer.readu32(list, MODEL_BYTES - MODELS), 8)
-    local hash = if model ~= nil then read(read_ptr(model, 0) + 0x60, 8) else nil
+    return if model ~= nil then read_ptr(model, 0) else nil
+end
+
+local function model_of(object: number): string
+    local info = model_info(object)
+    local hash = if info ~= nil then read(info + 0x60, 8) else nil
     if hash == nil then
         return "?"
     end
@@ -335,7 +341,46 @@ local function coords(handle: any): (number?, number, number)
     return x, y, z
 end
 
-type Near = { id: string, entry: number, index: number, object: number, x: number, y: number, z: number, d: number }
+type Spot = { x: number, y: number }
+
+-- An object's own position is the door's hinge, so find its middle and its handle side.
+-- `b` holds the object from +0x40: its right and forward directions, then its position.
+local function door_spots(object: number, b: buffer): (Spot, Spot)
+    local x, y = position_in(b, 0x30)
+    local info = model_info(object)
+    local size = if info ~= nil then read(info + 0x30, 0x18) else nil
+    if size == nil then
+        return { x = x, y = y }, { x = x, y = y }
+    end
+    local function along(side: number, front: number): Spot
+        return {
+            x = x + buffer.readf32(b, 0) * side + buffer.readf32(b, 0x10) * front,
+            y = y + buffer.readf32(b, 4) * side + buffer.readf32(b, 0x14) * front,
+        }
+    end
+    local low, high = buffer.readf32(size, 0), buffer.readf32(size, 0x10)
+    local back, front = buffer.readf32(size, 4), buffer.readf32(size, 0x14)
+    local wide = high - low >= front - back
+    if not wide then
+        low, high, back, front = back, front, low, high
+    end
+    local function spot(width: number): Spot
+        local depth = (back + front) / 2
+        return if wide then along(width, depth) else along(depth, width)
+    end
+    local middle = spot((low + high) / 2)
+    local near_edge, far_edge = low, high
+    if math.abs(low) > math.abs(high) then
+        near_edge, far_edge = high, low
+    end
+    -- The hinge is at one edge on a normal door; otherwise the handle side can't be told.
+    if math.abs(near_edge) > math.abs(far_edge) * 0.25 then
+        return middle, middle
+    end
+    return middle, spot(far_edge * 0.88)
+end
+
+type Near = { id: string, entry: number, index: number, object: number, x: number, y: number, z: number, d: number, handle: Spot }
 
 local function player(): (string?, number, number, number)
     local ok, ped = pcall(vise.native.call, "PLAYER::PLAYER_PED_ID", "->h")
@@ -351,6 +396,8 @@ local function distance(n: Near, x: number, y: number, z: number): number
 end
 
 -- Doors with an object within `range` metres; only locked ones unless `any`.
+-- Worked out once per door: looking up its model is slow, and a locked door stays put.
+local spots: { [string]: { index: number, x: number, y: number, middle: Spot, handle: Spot } } = {}
 local doors_seen, doors_out = 0, 0 -- in the last search: records, and those with an object
 
 local function find_doors(px: number, py: number, pz: number, range: number, any: boolean): { Near }
@@ -372,12 +419,20 @@ local function find_doors(px: number, py: number, pz: number, range: number, any
             return
         end
         local object = pool.data + slot * pool.stride
-        local place = read(object + 0x70, 16)
+        local place = read(object + 0x40, 0x40)
         if place ~= nil then
-            local x, y, z = position_in(place, 0)
-            local n = { id = id, entry = entry, index = index, object = object, x = x, y = y, z = z, d = 0 }
+            local x, y, z = position_in(place, 0x30)
+            local n = { id = id, entry = entry, index = index, object = object, x = x, y = y, z = z, d = 0, handle = { x = x, y = y } }
             n.d = distance(n, px, py, pz)
             if n.d <= range then
+                local s = spots[id]
+                if s == nil or s.index ~= index or s.x ~= x or s.y ~= y then
+                    local middle, handle = door_spots(object, place)
+                    s = { index = index, x = x, y = y, middle = middle, handle = handle }
+                    spots[id] = s
+                end
+                n.x, n.y, n.handle = s.middle.x, s.middle.y, s.handle
+                n.d = distance(n, px, py, pz)
                 table.insert(found, n)
             end
         end
@@ -619,7 +674,7 @@ local function offer(px: number, py: number, pz: number, dt: number, key: boolea
     elseif best ~= nil and shown == nil and retry <= 0 then
         local words = if vise.input.pad_connected() then "UNLOCK DOOR" else "UNLOCK DOOR (OR " .. KEY_UNLOCK .. ")"
         -- At the player's height: a door's own position can be on the floor.
-        local id, why = Prompt.at(best.x, best.y, pz + 0.3, words)
+        local id, why = Prompt.at(best.handle.x, best.handle.y, pz + 0.3, words)
         if id ~= nil then
             shown = { near = best, prompt = id }
         else

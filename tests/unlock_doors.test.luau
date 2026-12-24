@@ -88,6 +88,7 @@ local function world(opts)
             for _, d in w.order do -- 32 m blocks, as the game keeps them
                 local at, block = d.index * 0x100, math.floor(d.x / 32)
                 put64(b, at + 0x20, MODELS + 0x10000 - 0x5C)
+                buffer.writef32(b, at + 0x40, if d.turned then -1 else 1)
                 buffer.writef32(b, at + 0x70, d.x - block * 32)
                 buffer.writei16(b, at + 0x7C, block)
             end
@@ -130,6 +131,9 @@ local function world(opts)
             buffer.writeu32(b, 8, 0x20)
         elseif a == MODELS + 0x20000 then
             put64(b, 0, 0x123456789A)
+        elseif a == MODELS + 0x20000 - 0x30 and w.size then
+            buffer.writef32(b, 0, w.size[1])
+            buffer.writef32(b, 0x10, w.size[2])
         elseif a == MODELS + 0x10000 then
             buffer.writeu32(b, 0, 0xC00003)
         elseif a == MODELS + 3 * 0x20 then
@@ -347,6 +351,21 @@ eq("and change nothing", w.requests, n)
 w.opening = false
 w.unload("reload")
 eq("unload puts it back", frozen.flags, 0x100000)
+
+local function prompt_for(size, turned)
+    local s = world()
+    s.size, s.at = size, 9
+    s.add(0x40000001, 1, { [0] = { 1, 1 } }, 10).turned = turned
+    s.start()
+    s.run(60)
+    local x = s.prompt() and s.prompt().x
+    return x and math.round(x * 100) / 100
+end
+eq("the prompt is by the handle, away from the hinge", prompt_for({ -0.02, 1 }), 10.88)
+eq("on a door hung the other way", prompt_for({ -1, 0.02 }), 9.12)
+eq("and on one turned around", prompt_for({ -0.02, 1 }, true), 9.12)
+eq("in the middle when the hinge isn't at a side", prompt_for({ -0.5, 0.7 }), 10.1)
+eq("at the door when its size is unknown", prompt_for(nil), 10)
 
 local early = world()
 early.loading = true
