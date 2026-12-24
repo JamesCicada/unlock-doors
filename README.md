@@ -3,6 +3,12 @@
 A GTA VI script mod for VISE. Walk up to a locked door and the game's own
 prompt appears on it. Press it, and that one door unlocks and swings open.
 
+![Jason at a locked house door with the prompt "Y Unlock Door"](images/prompt-controller.webp)
+
+| Keyboard prompt | Unlocked | Inside |
+|---|---|---|
+| ![The same door with the prompt "F Unlock Door"](images/prompt-keyboard.webp) | ![Jason in the open doorway](images/door-open.webp) | ![A furnished room behind an open door](images/inside.webp) |
+
 ## Controls
 
 | Input | What it does |
@@ -62,6 +68,10 @@ doors, and nearly all of them have no interior. The game does link those doors t
 an interior in its data, so that link doesn't prove there's a room.
 
 ### Fake doors
+
+![A shop door with shelves visible through the glass and no prompt](images/fake-shop-door.webp)
+
+*Looks like a shop you could walk into. There's no door here, so there's no prompt.*
 
 Some houses and shops look as if they have a room behind the door or window, but
 it's a low-poly copy made to be seen from outside. At the ones we checked:
