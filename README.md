@@ -32,6 +32,57 @@ To remove it, delete the file.
 - Pressing **F2** can make the game stutter for a moment while it looks around.
 - On another game version the mod stops with a message instead of guessing.
 
+## What we found
+
+Notes from working out how doors behave in game version 1.0.2.1.
+
+### How many doors are locked
+
+We loaded the built-up parts of the map piece by piece and wrote down every door
+the game reported:
+
+| | Doors |
+|---|---|
+| Found | 2409 |
+| Locked | 528 |
+| Locked and the size of a normal door, not a garage or gate | about 365 |
+
+This was one pass in one save. Remote areas were skipped, and what is locked can
+change with the story, so treat the numbers as a snapshot.
+
+### What is behind them
+
+Mostly, not much. We jumped between 10 places with the most locked doors and
+opened 31 doors with the mod. All of them swung open, but many had no interior,
+and the interiors that do exist were plain or looked tied to missions and cutscenes.
+Don't expect a hidden city.
+
+### Fake doors
+
+Some houses and shops look as if they have a room behind the door or window, but
+it's a low-poly copy made to be seen from outside. At the ones we checked:
+
+- The game had no door there, and no door-shaped object either.
+- Hiding the building's pieces one by one never exposed a separate door.
+- Going through the wall led to an empty shell, or to a shop without a floor.
+
+There is nothing to unlock on those, so the mod shows no prompt.
+
+### How a lock works
+
+- A door has a record with several layers of flags. For each flag, the highest
+  layer that sets it wins.
+- Being locked is only one of the things that hold a door shut. It can also be
+  barred, frozen or stuck, so clearing the lock alone isn't always enough.
+- The mod clears all four on a layer meant for scripts and leaves the layers below
+  alone. That's how it can give a door its old state back.
+- The game only says where a door is while that part of the map is loaded.
+- A door's position is its hinge. The mod uses the model's size to put the prompt
+  on the handle side.
+
+The places to scan came from "GTA VI Landmarks Data" by
+[gtadb.org](https://map.gtadb.org) and contributors (CC BY 4.0).
+
 ## Settings
 
 At the top of `unlock_doors.luau`: the keys, how close you need to be, and
