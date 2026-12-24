@@ -11,7 +11,8 @@
 -- frozen, not stuck" on the layer meant for scripts, and gives the door its old values back
 -- when a mission starts and when this script is reloaded or removed.
 --
--- A door that is only part of a wall is not in that table, so it gets no prompt.
+-- Many house doors are modelled into the building, often with nothing behind them. They are
+-- not in that table and can't be opened, so they get no prompt.
 
 local Prompt = require("prompt_helpers")
 

@@ -27,7 +27,8 @@ To remove it, delete the file.
 - During missions there are no prompts, and doors you unlocked are locked again.
   Reloading the script locks them again too.
 - Some doors have nothing behind them. The mod opens the door; it can't add a room.
-- Some doors never get a prompt, even if there seems to be an interior.
+- Many house doors are part of the building's model, even with curtains and a room
+  showing behind the glass. They can't be opened, so they never get a prompt.
 - Pressing **F2** can make the game stutter for a moment while it looks around.
 - On another game version the mod stops with a message instead of guessing.
 
