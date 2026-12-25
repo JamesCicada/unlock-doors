@@ -183,8 +183,8 @@ local function find_records(): { first: number, kind: number }?
     return nil
 end
 
--- Every door the game knows: its id, its entry, and a buffer with the record at `at`.
-local function all_doors(visit: (string, number, buffer, number) -> ())
+-- Every door the game knows: its raw 64-bit id (low, high), its entry, and a buffer with the record at `at`.
+local function all_doors(visit: (number, number, number, buffer, number) -> ())
     local list = find_records()
     if list == nil then
         return
@@ -203,7 +203,7 @@ local function all_doors(visit: (string, number, buffer, number) -> ())
                 any = true
                 local low, high = buffer.readu32(b, at + ID_AT), buffer.readu32(b, at + ID_AT + 4)
                 if low ~= 0 or high ~= 0 then
-                    visit(string.format("0x%08X%08X", high, low), start + i * RECORD_BYTES, b, at)
+                    visit(low, high, start + i * RECORD_BYTES, b, at)
                 end
             end
         end
@@ -312,14 +312,17 @@ end
 
 -- Puts back the game's own values on the doors the game still knows.
 local function restore()
-    all_doors(function(id)
-        local mine = saved[id]
-        if mine ~= nil then
-            for layer, was in mine do
-                request(id, layer, was.mask, was.value, OURS - was.mask)
+    if next(saved) ~= nil then
+        all_doors(function(low, high)
+            local id = string.format("0x%08X%08X", high, low)
+            local mine = saved[id]
+            if mine ~= nil then
+                for layer, was in mine do
+                    request(id, layer, was.mask, was.value, OURS - was.mask)
+                end
             end
-        end
-    end)
+        end)
+    end
     saved, gave_up = {}, {}
 end
 
@@ -408,7 +411,8 @@ local function find_doors(px: number, py: number, pz: number, range: number, any
         return found
     end
     local seen, out = 0, 0
-    all_doors(function(id, entry, b, at)
+    local range_sq = range * range
+    all_doors(function(low, high, entry, b, at)
         seen += 1
         local index = buffer.readu32(b, at + OBJECT_AT)
         local slot = bit32.band(index, 0x1FFFF)
@@ -416,23 +420,26 @@ local function find_doors(px: number, py: number, pz: number, range: number, any
         if index ~= 0x1FFFF and slot < pool.slots then
             out += 1
         end
-        if index == 0x1FFFF or slot >= pool.slots or not (any or (locked and not gave_up[id])) then
+        if index == 0x1FFFF or slot >= pool.slots or not (any or locked) then
             return
         end
         local object = pool.data + slot * pool.stride
         local place = read(object + 0x40, 0x40)
         if place ~= nil then
             local x, y, z = position_in(place, 0x30)
-            local n = { id = id, entry = entry, index = index, object = object, x = x, y = y, z = z, d = 0, handle = { x = x, y = y } }
-            n.d = distance(n, px, py, pz)
-            if n.d <= range then
+            local dx, dy, dz = x - px, y - py, z - pz
+            if dx * dx + dy * dy + dz * dz <= range_sq then
+                local id = string.format("0x%08X%08X", high, low)
+                if not any and gave_up[id] then
+                    return
+                end
                 local s = spots[id]
                 if s == nil or s.index ~= index or s.x ~= x or s.y ~= y then
                     local middle, handle = door_spots(object, place)
                     s = { index = index, x = x, y = y, middle = middle, handle = handle }
                     spots[id] = s
                 end
-                n.x, n.y, n.handle = s.middle.x, s.middle.y, s.handle
+                local n = { id = id, entry = entry, index = index, object = object, x = s.middle.x, y = s.middle.y, z = z, d = 0, handle = s.handle }
                 n.d = distance(n, px, py, pz)
                 table.insert(found, n)
             end
